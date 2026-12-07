@@ -51,6 +51,9 @@ public sealed class SpellbookUI :
 
     private bool isOpen;
 
+    public bool IsOpen =>
+    isOpen && gameObject.activeInHierarchy;
+
     private PlayerAbilityCollection Collection
     {
         get

@@ -14,6 +14,10 @@ public class TalentWindowUI : MonoBehaviour
     [Header("Visibility")]
     [SerializeField] private CanvasGroup canvasGroup;
 
+    public bool IsOpen =>
+    gameObject.activeInHierarchy &&
+    (canvasGroup == null || canvasGroup.alpha > 0f);
+
     void Start()
     {
         BuildUI();

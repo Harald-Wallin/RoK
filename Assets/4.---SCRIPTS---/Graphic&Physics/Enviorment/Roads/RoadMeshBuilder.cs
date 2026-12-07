@@ -2055,72 +2055,47 @@ public static class RoadMeshBuilder
     }
 
 
-    private static Material
-        GetFallbackSurfaceMaterial()
+    private static Material GetFallbackSurfaceMaterial()
     {
-        if (fallbackSurfaceMaterial != null)
-        {
-            return
-                fallbackSurfaceMaterial;
-        }
-
-
-        Shader shader =
-            Shader.Find(
-                "Sprites/Default"
-            );
-
-
-        if (shader == null)
-        {
-            shader =
-                Shader.Find(
-                    "Unlit/Color"
-                );
-        }
-
+        Shader shader = Shader.Find(
+            "RöK/World Mesh Lit");
 
         if (shader == null)
         {
             Debug.LogError(
-                "RoadMeshBuilder kunde inte hitta något fallback-shader."
-            );
+                "RoadMeshBuilder kunde inte hitta " +
+                "'RöK/World Mesh Lit'. Kontrollera att " +
+                "WorldMeshLit.shader kompilerar.");
 
             return null;
         }
 
-
-        fallbackSurfaceMaterial =
-            new Material(
-                shader
-            )
+        if (fallbackSurfaceMaterial == null)
+        {
+            fallbackSurfaceMaterial = new Material(shader)
             {
-                name =
-                    "Road Fallback Surface",
-
-                hideFlags =
-                    HideFlags
-                        .HideAndDontSave
+                name = "Road Fallback Surface",
+                hideFlags = HideFlags.HideAndDontSave
             };
+        }
+        else if (fallbackSurfaceMaterial.shader != shader)
+        {
+            fallbackSurfaceMaterial.shader = shader;
+        }
 
+        fallbackSurfaceMaterial.SetTexture(
+            "_MainTex",
+            Texture2D.whiteTexture);
 
-        Color dirtColor =
+        SetMaterialColor(
+            fallbackSurfaceMaterial,
             new Color(
                 0.36f,
                 0.22f,
                 0.12f,
-                1f
-            );
+                1f));
 
-
-        SetMaterialColor(
-            fallbackSurfaceMaterial,
-            dirtColor
-        );
-
-
-        return
-            fallbackSurfaceMaterial;
+        return fallbackSurfaceMaterial;
     }
 
 

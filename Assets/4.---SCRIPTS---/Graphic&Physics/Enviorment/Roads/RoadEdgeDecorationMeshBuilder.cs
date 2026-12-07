@@ -1329,80 +1329,51 @@ public static class RoadEdgeDecorationMeshBuilder
     }
 
 
-    private static Material
-        GetMaterialForTexture(
-            Texture2D texture)
+    private static Material GetMaterialForTexture(
+    Texture2D texture)
     {
         if (texture == null)
             return null;
 
+        Shader shader = Shader.Find(
+            "RöK/World Mesh Lit");
+
+        if (shader == null)
+        {
+            Debug.LogError(
+                "RoadEdgeDecorationMeshBuilder kunde inte hitta " +
+                "'RöK/World Mesh Lit'. Kontrollera att " +
+                "WorldMeshLit.shader kompilerar.");
+
+            return null;
+        }
 
         if (materialCache.TryGetValue(
                 texture,
                 out Material material) &&
             material != null)
         {
+            if (material.shader != shader)
+                material.shader = shader;
+
             return material;
         }
 
-
-        Shader shader =
-            Shader.Find(
-                "Sprites/Default"
-            );
-
-
-        if (shader == null)
+        material = new Material(shader)
         {
-            Debug.LogError(
-                "RoadEdgeDecorationMeshBuilder kunde inte hitta " +
-                "Sprites/Default."
-            );
+            name = $"Road Decoration - {texture.name}",
+            hideFlags = HideFlags.HideAndDontSave
+        };
 
-            return null;
-        }
+        material.SetTexture(
+            "_MainTex",
+            texture);
 
+        material.SetColor(
+            "_Color",
+            Color.white);
 
-        material =
-            new Material(
-                shader
-            )
-            {
-                name =
-                    $"Road Decoration - " +
-                    $"{texture.name}",
-
-                hideFlags =
-                    HideFlags
-                        .HideAndDontSave
-            };
-
-
-        if (material.HasProperty(
-                "_MainTex"))
-        {
-            material.SetTexture(
-                "_MainTex",
-                texture
-            );
-        }
-
-
-        if (material.HasProperty(
-                "_Color"))
-        {
-            material.SetColor(
-                "_Color",
-                Color.white
-            );
-        }
-
-
-        materialCache[
-            texture
-        ] =
-            material;
-
+        materialCache[texture] = material;
 
         return material;
     }

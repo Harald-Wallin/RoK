@@ -1,61 +1,36 @@
 using TMPro;
-using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
-/// <summary>
-/// Central hantering av globala UI-hotkeys och öppna
-/// interaktionsfönster.
-///
-/// Vanliga UI-fönster, såsom Inventory och Spellbook,
-/// refereras direkt genom Inspectorn.
-///
-/// Interaktionsfönster, såsom Vendor, Donation och Favours,
-/// registreras när de öppnas och stängs automatiskt när
-/// spelaren går för långt från interaktionskällan.
-/// </summary>
+[DefaultExecutionOrder(-200)]
 [DisallowMultipleComponent]
 public sealed class GlobalUIManager : MonoBehaviour
 {
     [Header("Global Windows")]
 
-    [SerializeField]
-    private SpellbookUI spellbookUI;
-
-    [SerializeField]
-    private InventoryUI inventoryUI;
-
-    [SerializeField]
-    private PlayerWindowController playerWindow;
-
-    [SerializeField]
-    private TalentWindowUI talentWindow;
-
-    [SerializeField]
-    private ReputationWindowUI reputationWindow;
-
-    [SerializeField]
-    private LootUI lootUI;
-
-    [SerializeField]
-    private DeedsWindowUI deedsWindow;
+    [SerializeField] private SpellbookUI spellbookUI;
+    [SerializeField] private InventoryUI inventoryUI;
+    [SerializeField] private PlayerWindowController playerWindow;
+    [SerializeField] private TalentWindowUI talentWindow;
+    [SerializeField] private ReputationWindowUI reputationWindow;
+    [SerializeField] private LootUI lootUI;
+    [SerializeField] private DeedsWindowUI deedsWindow;
 
     [Header("Interaction Windows")]
 
-    [SerializeField]
-    private VendorUI vendorUI;
+    [SerializeField] private VendorUI vendorUI;
+    [SerializeField] private DonationUI donationUI;
+    [SerializeField] private FavourWindow favourWindow;
+
+    [Header("Development")]
 
     [SerializeField]
-    private DonationUI donationUI;
-
-    [SerializeField]
-    private FavourWindow favourWindow;
+    private DevToolsUI devToolsUI;
 
     [Header("References")]
 
     [Tooltip(
-        "Spelarens transform. Om fältet lämnas tomt försöker " +
-        "managern använda PlayerReference.Player.")]
+        "Uses PlayerReference.Player when the field is empty.")]
     [SerializeField]
     private Transform playerTransform;
 
@@ -63,11 +38,9 @@ public sealed class GlobalUIManager : MonoBehaviour
     private Transform currentInteractionSource;
     private float currentInteractionCloseDistance;
 
-    public static GlobalUIManager Instance
-    {
-        get;
-        private set;
-    }
+    private int escapeHandledFrame = -1;
+
+    public static GlobalUIManager Instance { get; private set; }
 
     public IUIWindow CurrentInteractionWindow =>
         currentInteractionWindow;
@@ -79,10 +52,16 @@ public sealed class GlobalUIManager : MonoBehaviour
         currentInteractionWindow != null &&
         currentInteractionWindow.IsOpen;
 
+    public bool IsDevelopmentMenuOpen =>
+        devToolsUI != null && devToolsUI.IsOpen;
+
+    public bool BlocksAbilityInput =>
+        IsDevelopmentMenuOpen ||
+        escapeHandledFrame == Time.frameCount;
+
     private void Awake()
     {
-        if (Instance != null &&
-            Instance != this)
+        if (Instance != null && Instance != this)
         {
             Debug.LogWarning(
                 "Flera GlobalUIManager hittades. " +
@@ -103,7 +82,15 @@ public sealed class GlobalUIManager : MonoBehaviour
     {
         UpdateInteractionWindow();
 
-        if (IsTypingInInputField())
+        if (Input.GetKeyDown(KeyCode.Escape))
+        {
+            escapeHandledFrame = Time.frameCount;
+
+            HandleEscape();
+            return;
+        }
+
+        if (IsDevelopmentMenuOpen || IsTypingInInputField())
             return;
 
         HandleHotkeys();
@@ -112,61 +99,99 @@ public sealed class GlobalUIManager : MonoBehaviour
     private void OnDestroy()
     {
         if (Instance == this)
-        {
             Instance = null;
-        }
     }
 
     private void HandleHotkeys()
     {
         if (Input.GetKeyDown(KeyCode.B))
-        {
             ToggleSpellbook();
-        }
 
         if (Input.GetKeyDown(KeyCode.I))
-        {
             ToggleInventory();
-        }
 
         if (Input.GetKeyDown(KeyCode.P))
-        {
             TogglePlayerWindow();
-        }
 
         if (Input.GetKeyDown(KeyCode.T))
-        {
             ToggleTalentWindow();
-        }
 
         if (Input.GetKeyDown(KeyCode.U))
-        {
             ToggleReputationWindow();
-        }
 
         if (Input.GetKeyDown(KeyCode.G))
-        {
             ToggleDeedsWindow();
+    }
+
+    private void HandleEscape()
+    {
+        if (IsDevelopmentMenuOpen)
+        {
+            devToolsUI.Close();
+            return;
         }
 
-        if (Input.GetKeyDown(KeyCode.Escape))
+        if (IsTypingInInputField())
+        {
+            EventSystem.current.SetSelectedGameObject(null);
+            return;
+        }
+
+        ResolvePlayerTransform();
+
+        CharacterActionController actions =
+            playerTransform != null
+                ? playerTransform.GetComponent<
+                    CharacterActionController>()
+                : null;
+
+        if (actions != null && actions.HasActiveAction)
+        {
+            actions.CancelCurrentAction();
+            return;
+        }
+
+        if (HasOpenWindows())
         {
             CloseAll();
+            return;
         }
+
+        devToolsUI?.Open();
+    }
+
+    private bool HasOpenWindows()
+    {
+        return
+            HasInteractionWindow ||
+
+            (spellbookUI != null && spellbookUI.IsOpen) ||
+
+            (inventoryUI != null && inventoryUI.IsOpen()) ||
+
+            (playerWindow != null && playerWindow.IsOpen()) ||
+
+            (talentWindow != null && talentWindow.IsOpen) ||
+
+            (reputationWindow != null &&
+             reputationWindow.gameObject.activeInHierarchy) ||
+
+            (lootUI != null &&
+             lootUI.gameObject.activeInHierarchy) ||
+
+            (deedsWindow != null && deedsWindow.IsOpen) ||
+
+            (vendorUI != null && vendorUI.IsOpen) ||
+
+            (donationUI != null && donationUI.IsOpen) ||
+
+            (favourWindow != null && favourWindow.IsOpen);
     }
 
     // =========================================================
     // INTERACTION WINDOWS
     // =========================================================
 
-    /// <summary>
-    /// Registrerar ett öppet UI-fönster som tillhör ett objekt
-    /// i världen.
-    ///
-    /// Endast ett interaction-fönster kan vara registrerat åt
-    /// gången. Ett tidigare öppet interaction-fönster stängs
-    /// innan det nya registreras.
-    /// </summary>
     public void RegisterInteractionWindow(
         IUIWindow window,
         Transform source,
@@ -193,34 +218,22 @@ public sealed class GlobalUIManager : MonoBehaviour
         }
 
         if (currentInteractionWindow != null &&
-            !ReferenceEquals(
-                currentInteractionWindow,
-                window))
+            !ReferenceEquals(currentInteractionWindow, window))
         {
             currentInteractionWindow.Close();
         }
 
         currentInteractionWindow = window;
         currentInteractionSource = source;
+
         currentInteractionCloseDistance =
             Mathf.Max(0f, closeDistance);
     }
 
-    /// <summary>
-    /// Tar bort den aktuella registreringen utan att stänga
-    /// fönstret.
-    ///
-    /// Används främst av UI-fönstrets egen Close-metod.
-    /// </summary>
-    public void ClearInteractionWindow(
-        IUIWindow window)
+    public void ClearInteractionWindow(IUIWindow window)
     {
-        if (window == null)
-            return;
-
-        if (!ReferenceEquals(
-                currentInteractionWindow,
-                window))
+        if (window == null ||
+            !ReferenceEquals(currentInteractionWindow, window))
         {
             return;
         }
@@ -228,12 +241,6 @@ public sealed class GlobalUIManager : MonoBehaviour
         ClearInteractionRegistration();
     }
 
-    /// <summary>
-    /// Tar bort den aktuella interaction-registreringen.
-    ///
-    /// Den parameterlösa varianten kan användas av äldre kod,
-    /// men varianten som tar emot ett fönster är säkrare.
-    /// </summary>
     public void ClearInteractionWindow()
     {
         ClearInteractionRegistration();
@@ -241,16 +248,12 @@ public sealed class GlobalUIManager : MonoBehaviour
 
     public void CloseCurrentInteractionWindow()
     {
-        IUIWindow window =
-            currentInteractionWindow;
+        IUIWindow window = currentInteractionWindow;
 
         ClearInteractionRegistration();
 
-        if (window != null &&
-            window.IsOpen)
-        {
+        if (window != null && window.IsOpen)
             window.Close();
-        }
     }
 
     private void UpdateInteractionWindow()
@@ -276,31 +279,16 @@ public sealed class GlobalUIManager : MonoBehaviour
             return;
 
         float allowedDistance =
-            Mathf.Max(
-                0f,
-                currentInteractionCloseDistance);
+            Mathf.Max(0f, currentInteractionCloseDistance);
 
-        Vector2 playerPosition =
-            playerTransform.position;
+        Vector2 playerPosition = playerTransform.position;
+        Vector2 sourcePosition = currentInteractionSource.position;
 
-        Vector2 sourcePosition =
-            currentInteractionSource.position;
+        float distanceSquared =
+            (playerPosition - sourcePosition).sqrMagnitude;
 
-        float sqrDistance =
-            (
-                playerPosition -
-                sourcePosition
-            ).sqrMagnitude;
-
-        float sqrAllowedDistance =
-            allowedDistance *
-            allowedDistance;
-
-        if (sqrDistance >
-            sqrAllowedDistance)
-        {
+        if (distanceSquared > allowedDistance * allowedDistance)
             CloseCurrentInteractionWindow();
-        }
     }
 
     private void ClearInteractionRegistration()
@@ -316,34 +304,22 @@ public sealed class GlobalUIManager : MonoBehaviour
 
     public void ToggleSpellbook()
     {
-        if (spellbookUI != null)
-        {
-            spellbookUI.Toggle();
-        }
+        spellbookUI?.Toggle();
     }
 
     public void ToggleInventory()
     {
-        if (inventoryUI != null)
-        {
-            inventoryUI.Toggle();
-        }
+        inventoryUI?.Toggle();
     }
 
     public void TogglePlayerWindow()
     {
-        if (playerWindow != null)
-        {
-            playerWindow.Toggle();
-        }
+        playerWindow?.Toggle();
     }
 
     public void ToggleTalentWindow()
     {
-        if (talentWindow != null)
-        {
-            talentWindow.Toggle();
-        }
+        talentWindow?.Toggle();
     }
 
     public void ToggleReputationWindow()
@@ -357,8 +333,7 @@ public sealed class GlobalUIManager : MonoBehaviour
 
     public void OpenReputationForFaction(Faction faction)
     {
-        if (reputationWindow != null)
-            reputationWindow.OpenFaction(faction);
+        reputationWindow?.OpenFaction(faction);
     }
 
     public void ToggleDeedsWindow()
@@ -370,76 +345,44 @@ public sealed class GlobalUIManager : MonoBehaviour
     // CLOSE
     // =========================================================
 
-    /// <summary>
-    /// Stänger samtliga kända UI-fönster.
-    ///
-    /// Escape stänger alltså allt på samma sätt som tidigare,
-    /// inklusive det registrerade interaction-fönstret.
-    /// </summary>
     public void CloseAll()
     {
+        devToolsUI?.Close();
+
         CloseCurrentInteractionWindow();
 
-        if (talentWindow != null &&
-            talentWindow.gameObject.activeSelf)
-        {
+        if (talentWindow != null && talentWindow.IsOpen)
             talentWindow.Close();
-        }
 
-        if (spellbookUI != null &&
-            spellbookUI.gameObject.activeSelf)
-        {
+        if (spellbookUI != null && spellbookUI.IsOpen)
             spellbookUI.Close();
-        }
 
-        if (vendorUI != null &&
-            vendorUI.IsOpen)
-        {
+        if (vendorUI != null && vendorUI.IsOpen)
             vendorUI.Close();
-        }
 
-        if (inventoryUI != null &&
-            inventoryUI.IsOpen())
-        {
+        if (inventoryUI != null && inventoryUI.IsOpen())
             inventoryUI.Close();
-        }
 
-        if (lootUI != null &&
-            lootUI.gameObject.activeSelf)
-        {
+        if (lootUI != null && lootUI.gameObject.activeSelf)
             lootUI.Close();
-        }
 
-        if (playerWindow != null &&
-            playerWindow.IsOpen())
-        {
+        if (playerWindow != null && playerWindow.IsOpen())
             playerWindow.Close();
-        }
 
         if (reputationWindow != null &&
             reputationWindow.gameObject.activeSelf)
         {
-            reputationWindow.gameObject.SetActive(
-                false);
+            reputationWindow.gameObject.SetActive(false);
         }
 
-        if (donationUI != null &&
-            donationUI.IsOpen)
-        {
+        if (donationUI != null && donationUI.IsOpen)
             donationUI.Close();
-        }
 
-        if (favourWindow != null &&
-            favourWindow.IsOpen)
-        {
+        if (favourWindow != null && favourWindow.IsOpen)
             favourWindow.Close();
-        }
 
-        if (deedsWindow != null &&
-            deedsWindow.IsOpen)
-        {
+        if (deedsWindow != null && deedsWindow.IsOpen)
             deedsWindow.Close();
-        }
     }
 
     // =========================================================
@@ -451,96 +394,52 @@ public sealed class GlobalUIManager : MonoBehaviour
         if (playerTransform != null)
             return;
 
-        PlayerStats player =
-            PlayerReference.Player;
+        PlayerStats player = PlayerReference.Player;
 
         if (player != null)
-        {
-            playerTransform =
-                player.transform;
-        }
+            playerTransform = player.transform;
     }
 
-    /// <summary>
-    /// Fallback som endast körs vid initialisering.
-    ///
-    /// Normal användning ska vara serialiserade Inspector-
-    /// referenser. Fallbacken gör migreringen säkrare och
-    /// förhindrar att hela UI-systemet slutar fungera om ett
-    /// enskilt fält missas i Inspectorn.
-    /// </summary>
     private void ResolveMissingReferences()
     {
         if (spellbookUI == null)
-        {
-            spellbookUI =
-                FindFirstObjectByType<SpellbookUI>(
-                    FindObjectsInactive.Include);
-        }
+            spellbookUI = FindWindow<SpellbookUI>();
 
         if (inventoryUI == null)
-        {
-            inventoryUI =
-                FindFirstObjectByType<InventoryUI>(
-                    FindObjectsInactive.Include);
-        }
+            inventoryUI = FindWindow<InventoryUI>();
 
         if (playerWindow == null)
-        {
-            playerWindow =
-                FindFirstObjectByType<PlayerWindowController>(
-                    FindObjectsInactive.Include);
-        }
+            playerWindow = FindWindow<PlayerWindowController>();
 
         if (talentWindow == null)
-        {
-            talentWindow =
-                FindFirstObjectByType<TalentWindowUI>(
-                    FindObjectsInactive.Include);
-        }
+            talentWindow = FindWindow<TalentWindowUI>();
 
         if (reputationWindow == null)
-        {
-            reputationWindow =
-                FindFirstObjectByType<ReputationWindowUI>(
-                    FindObjectsInactive.Include);
-        }
+            reputationWindow = FindWindow<ReputationWindowUI>();
 
         if (lootUI == null)
-        {
-            lootUI =
-                FindFirstObjectByType<LootUI>(
-                    FindObjectsInactive.Include);
-        }
+            lootUI = FindWindow<LootUI>();
 
         if (vendorUI == null)
-        {
-            vendorUI =
-                FindFirstObjectByType<VendorUI>(
-                    FindObjectsInactive.Include);
-        }
+            vendorUI = FindWindow<VendorUI>();
 
         if (donationUI == null)
-        {
-            donationUI =
-                FindFirstObjectByType<DonationUI>(
-                    FindObjectsInactive.Include);
-        }
+            donationUI = FindWindow<DonationUI>();
 
         if (favourWindow == null)
-        {
-            favourWindow =
-                FindFirstObjectByType<FavourWindow>(
-                    FindObjectsInactive.Include);
-        }
+            favourWindow = FindWindow<FavourWindow>();
 
         if (deedsWindow == null)
-        {
-            deedsWindow =
-                FindFirstObjectByType<DeedsWindowUI>(
-                    FindObjectsInactive.Include
-                );
-        }
+            deedsWindow = FindWindow<DeedsWindowUI>();
+
+        if (devToolsUI == null)
+            devToolsUI = FindWindow<DevToolsUI>();
+    }
+
+    private static T FindWindow<T>() where T : UnityEngine.Object
+    {
+        return FindFirstObjectByType<T>(
+            FindObjectsInactive.Include);
     }
 
     private static bool IsTypingInInputField()
@@ -549,26 +448,9 @@ public sealed class GlobalUIManager : MonoBehaviour
             return false;
 
         GameObject selected =
-            EventSystem.current
-                .currentSelectedGameObject;
+            EventSystem.current.currentSelectedGameObject;
 
-        if (selected == null)
-            return false;
-
-        return selected.GetComponent<
-                   TMP_InputField>() != null;
+        return selected != null &&
+               selected.GetComponentInParent<TMP_InputField>() != null;
     }
-
-#if UNITY_EDITOR
-    private void OnValidate()
-    {
-        /*
-         * Vi gör inte runtime-sökningar här.
-         *
-         * Referenserna bör dras in manuellt i Inspectorn.
-         * ResolveMissingReferences finns endast som en
-         * migrationssäker fallback i Awake.
-         */
-    }
-#endif
 }

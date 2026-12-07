@@ -183,6 +183,11 @@ public sealed class PlayerActionInput :
 
     private void Update()
     {
+        GlobalUIManager ui = GlobalUIManager.Instance;
+
+        if (ui != null && ui.BlocksAbilityInput)
+            return;
+
         HandleBaseAttackSwapInput();
         HandleBaseAttackMouseInput();
         HandleHeldActionInput();
@@ -540,10 +545,13 @@ public sealed class PlayerActionInput :
     // ABILITY START
     // =========================================================
 
-    public bool TryStartAbility(
-        AbilityData ability)
+    public bool TryStartAbility(AbilityData ability)
     {
-        if (ability == null ||
+        GlobalUIManager ui = GlobalUIManager.Instance;
+
+        if ((ui != null && ui.BlocksAbilityInput) ||
+            IsTypingInInputField() ||
+            ability == null ||
             actionController == null)
         {
             return false;
@@ -553,45 +561,31 @@ public sealed class PlayerActionInput :
         {
             Debug.LogWarning(
                 $"'{ability.abilityName}' använder inte " +
-                $"actionsystemets inställningar.",
-                this
-            );
+                "actionsystemets inställningar.",
+                this);
 
             return false;
         }
 
-        if (!TryGetMouseWorldPosition(
-                out Vector2 aimPoint))
-        {
+        if (!TryGetMouseWorldPosition(out Vector2 aimPoint))
             return false;
-        }
 
         GameObject explicitTarget =
             ResolveExplicitTarget(
                 ability,
-                aimPoint
-            );
+                aimPoint);
 
         Vector2 requestedDirection =
-            GetDirectionToAimPoint(
-                aimPoint
-            );
+            GetDirectionToAimPoint(aimPoint);
 
-        bool started =
-            actionController
-                .TryStartAction(
-                    ability,
-                    aimPoint,
-                    explicitTarget,
-                    requestedDirection
-                );
+        bool started = actionController.TryStartAction(
+            ability,
+            aimPoint,
+            explicitTarget,
+            requestedDirection);
 
-        if (started &&
-            actionController.IsPreviewing)
-        {
-            previewStartedFrame =
-                Time.frameCount;
-        }
+        if (started && actionController.IsPreviewing)
+            previewStartedFrame = Time.frameCount;
 
         return started;
     }
