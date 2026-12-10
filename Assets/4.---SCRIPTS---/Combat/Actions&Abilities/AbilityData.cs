@@ -126,9 +126,22 @@ public class AbilityData :
 
     [Header("Costs")]
 
+    [Min(0f)]
+    public float spellmarksCost;
+
+    [Min(0)]
     public int wardCost;
 
     [Header("Combat Rules")]
+
+    [SerializeField]
+    [Tooltip(
+    "Uses Spell Hit and Spell Critical stats for damage, " +
+    "and Healing Critical stats for healing. " +
+    "Independent of DamageType and the ability's category.")]
+    private bool useSpellStats;
+
+    public bool UsesSpellStats => useSpellStats;
 
     public bool alwaysHits;
     public bool canCrit = true;
@@ -397,28 +410,33 @@ public class AbilityData :
     // =========================================================
 
     public virtual TooltipData GetTooltipData(
-        CharacterStats caster)
+    CharacterStats caster)
     {
-        TooltipData data =
-            new TooltipData
-            {
-                title = abilityName,
+        TooltipData data = new()
+        {
+            title = abilityName,
 
-                subtitle =
-                    IsBaseAttack
-                        ? "Base Attack"
-                        : types.ToString(),
+            subtitle = IsBaseAttack
+                ? "Base Attack"
+                : types.ToString(),
 
-                description = description
-            };
+            description = description
+        };
+
+        if (spellmarksCost > 0f)
+        {
+            data.stats.Add(
+                $"<color=#7FD9FF>" +
+                $"{spellmarksCost:0.##} Spellmarks" +
+                $"</color>");
+        }
 
         if (wardCost > 0)
         {
             data.stats.Add(
                 $"<color=#7FD9FF>" +
                 $"{wardCost} Wards" +
-                $"</color>"
-            );
+                $"</color>");
         }
 
         if (effects != null)
@@ -428,31 +446,18 @@ public class AbilityData :
                 if (effect == null)
                     continue;
 
-                string text =
-                    effect.GetTooltipText(
-                        caster
-                    );
+                string text = effect.GetTooltipText(caster);
 
-                if (!string.IsNullOrEmpty(
-                        text))
+                if (!string.IsNullOrEmpty(text))
                 {
                     data.stats.Add(
-                        $"<color=#FF5555>" +
-                        $"{text}" +
-                        $"</color>"
-                    );
+                        $"<color=#FF5555>{text}</color>");
                 }
             }
         }
 
-        AddTimingTooltip(
-            data
-        );
-
-        AddCooldownTooltip(
-            data,
-            caster
-        );
+        AddTimingTooltip(data);
+        AddCooldownTooltip(data, caster);
 
         return data;
     }
@@ -571,45 +576,24 @@ public class AbilityData :
 #if UNITY_EDITOR
     private void OnValidate()
     {
-        cooldown =
-            Mathf.Max(
-                0f,
-                cooldown
-            );
+        cooldown = Mathf.Max(0f, cooldown);
+        globalCooldown = Mathf.Max(0f, globalCooldown);
+        castTime = Mathf.Max(0f, castTime);
 
-        globalCooldown =
-            Mathf.Max(
-                0f,
-                globalCooldown
-            );
+        spellmarksCost =
+            float.IsNaN(spellmarksCost) ||
+            float.IsInfinity(spellmarksCost)
+                ? 0f
+                : Mathf.Max(0f, spellmarksCost);
 
-        castTime =
-            Mathf.Max(
-                0f,
-                castTime
-            );
+        wardCost = Mathf.Max(0, wardCost);
 
-        wardCost =
-            Mathf.Max(
-                0,
-                wardCost
-            );
+        targetingSettings ??= new AbilityTargetingSettings();
+        timingSettings ??= new AbilityTimingSettings();
+        executionSettings ??= new AbilityExecutionSettings();
+        chargeSettings ??= new AbilityChargeSettings();
 
-        targetingSettings ??=
-            new AbilityTargetingSettings();
-
-        timingSettings ??=
-            new AbilityTimingSettings();
-
-        executionSettings ??=
-            new AbilityExecutionSettings();
-
-        chargeSettings ??=
-            new AbilityChargeSettings();
-
-        chargeSettings.Validate(
-            this
-        );
+        chargeSettings.Validate(this);
 
         chargeCompletionPreviewEffect ??=
             new ChargeCompletionPreviewEffect();

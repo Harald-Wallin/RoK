@@ -81,6 +81,7 @@ MonoBehaviour:
   cooldown: 5
   globalCooldown: 0.8
   castTime: 0
+  spellmarksCost: 12
   wardCost: 0
   alwaysHits: 1
   canCrit: 1

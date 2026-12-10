@@ -90,14 +90,31 @@ public class WardSystem : MonoBehaviour
 
     public bool TrySpendWard(int amount)
     {
-        if (currentWard < amount)
+        if (amount < 0 || currentWard < amount)
             return false;
 
-        currentWard -= amount;
+        if (amount == 0)
+            return true;
 
-        OnWardChanged?.Invoke();
+        CommitWardCost(amount);
+        NotifyWardChanged();
 
         return true;
+    }
+
+    internal void CommitWardCost(int amount)
+    {
+        if (amount < 0 || amount > currentWard)
+        {
+            throw new ArgumentOutOfRangeException(nameof(amount));
+        }
+
+        currentWard -= amount;
+    }
+
+    internal void NotifyWardChanged()
+    {
+        OnWardChanged?.Invoke();
     }
 
     public void ClearWard()

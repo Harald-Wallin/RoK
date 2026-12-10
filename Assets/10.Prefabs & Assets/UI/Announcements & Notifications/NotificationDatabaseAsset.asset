@@ -16,6 +16,7 @@ MonoBehaviour:
   notEnoughCoins: {fileID: 0}
   abilityOnCooldown: {fileID: 11400000, guid: 6738eb8d6d4662842b81880de007b00d, type: 2}
   notEnoughWard: {fileID: 11400000, guid: 40be4464800119d42bfbb236800d3b07, type: 2}
+  notEnoughSpellmarks: {fileID: 11400000, guid: ef459fc6efa49db4ba4ed44723bc443c, type: 2}
   levelUp: {fileID: 0}
   reputationGain: {fileID: 0}
   reputationLoss: {fileID: 0}

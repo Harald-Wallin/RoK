@@ -98,6 +98,198 @@ public class CharacterStats : MonoBehaviour
         set => _currentHP = value;
     }
 
+    [Header("Spellmarks")]
+
+    [SerializeField]
+    private float _currentSpellmarks;
+
+    private float lastSpellmarksMaximum;
+
+    public event Action OnSpellmarksChanged;
+
+    public float CurrentSpellmarks
+    {
+        get
+        {
+            SynchronizeSpellmarksCapacity();
+            return _currentSpellmarks;
+        }
+    }
+
+    public float SpellmarksFraction
+    {
+        get
+        {
+            SynchronizeSpellmarksCapacity();
+
+            return lastSpellmarksMaximum > 0f
+                ? Mathf.Clamp01(
+                    _currentSpellmarks / lastSpellmarksMaximum)
+                : 0f;
+        }
+    }
+
+    public float GetMaxSpellmarks()
+    {
+        float value = GetStat(StatType.MaxSpellmarks);
+
+        return IsValidSpellmarksAmount(value)
+            ? value
+            : 0f;
+    }
+
+    public float GetSpellmarksRegeneration()
+    {
+        float value = GetStat(
+            StatType.SpellmarksRegeneration);
+
+        return IsValidSpellmarksAmount(value)
+            ? value
+            : 0f;
+    }
+
+    public bool CanSpendSpellmarks(float amount)
+    {
+        if (!IsValidSpellmarksAmount(amount) || !IsAlive)
+            return false;
+
+        SynchronizeSpellmarksCapacity();
+
+        return _currentSpellmarks >= amount;
+    }
+
+    public bool TrySpendSpellmarks(float amount)
+    {
+        if (!CanSpendSpellmarks(amount))
+            return false;
+
+        if (amount == 0f)
+            return true;
+
+        CommitSpellmarksCost(amount);
+        NotifySpellmarksChanged();
+
+        return true;
+    }
+
+    internal void CommitSpellmarksCost(float amount)
+    {
+        if (!IsValidSpellmarksAmount(amount) ||
+            amount > _currentSpellmarks)
+        {
+            throw new ArgumentOutOfRangeException(nameof(amount));
+        }
+
+        _currentSpellmarks -= amount;
+    }
+
+    internal void NotifySpellmarksChanged()
+    {
+        OnSpellmarksChanged?.Invoke();
+    }
+
+    public float RestoreSpellmarks(float amount)
+    {
+        if (!IsValidSpellmarksAmount(amount) ||
+            amount <= 0f ||
+            !IsAlive)
+        {
+            return 0f;
+        }
+
+        SynchronizeSpellmarksCapacity();
+
+        float restored = Mathf.Min(
+            amount,
+            lastSpellmarksMaximum - _currentSpellmarks);
+
+        if (restored <= 0f)
+            return 0f;
+
+        _currentSpellmarks += restored;
+
+        OnSpellmarksChanged?.Invoke();
+        return restored;
+    }
+
+    public void ResetSpellmarks()
+    {
+        lastSpellmarksMaximum = GetMaxSpellmarks();
+        _currentSpellmarks = lastSpellmarksMaximum;
+
+        OnSpellmarksChanged?.Invoke();
+    }
+
+    private void SynchronizeSpellmarksCapacity()
+    {
+        float maximum = GetMaxSpellmarks();
+
+        float clampedCurrent = Mathf.Clamp(
+            _currentSpellmarks,
+            0f,
+            maximum);
+
+        bool changed =
+            maximum != lastSpellmarksMaximum ||
+            clampedCurrent != _currentSpellmarks;
+
+        lastSpellmarksMaximum = maximum;
+        _currentSpellmarks = clampedCurrent;
+
+        if (changed)
+            OnSpellmarksChanged?.Invoke();
+    }
+
+    protected virtual void LateUpdate()
+    {
+        SynchronizeSpellmarksCapacity();
+
+        if (!IsAlive ||
+            _currentSpellmarks >= lastSpellmarksMaximum)
+        {
+            return;
+        }
+
+        float regeneration = GetSpellmarksRegeneration();
+
+        if (regeneration > 0f)
+        {
+            RestoreSpellmarks(
+                regeneration * Time.deltaTime);
+        }
+    }
+
+    private static bool IsValidSpellmarksAmount(float value)
+    {
+        return !float.IsNaN(value) &&
+               !float.IsInfinity(value) &&
+               value >= 0f;
+    }
+
+#if UNITY_EDITOR
+    [ContextMenu("Debug/Spend 10 Spellmarks")]
+    private void DebugSpendSpellmarks()
+    {
+        if (!Application.isPlaying)
+            return;
+
+        bool spent = TrySpendSpellmarks(10f);
+
+        Debug.Log(
+            spent
+                ? $"Spellmarks: {CurrentSpellmarks:0.##}/{GetMaxSpellmarks():0.##}"
+                : "Could not spend 10 Spellmarks.",
+            this);
+    }
+
+    [ContextMenu("Debug/Restore All Spellmarks")]
+    private void DebugRestoreSpellmarks()
+    {
+        if (Application.isPlaying)
+            ResetSpellmarks();
+    }
+#endif
+
     private static StatScalingProfile cachedScalingProfile;
 
     [Header("Advanced Stats")]
@@ -153,22 +345,22 @@ public class CharacterStats : MonoBehaviour
             GetComponent<CharacterStateController>();
 
         damageContributionTracker =
-    GetComponent<DamageContributionTracker>();
+            GetComponent<DamageContributionTracker>();
 
         if (damageContributionTracker == null)
         {
             damageContributionTracker =
-                gameObject.AddComponent<
-                    DamageContributionTracker
-                >();
+                gameObject.AddComponent<DamageContributionTracker>();
         }
 
-        deathReward =
-            GetComponent<DeathReward>();
+        deathReward = GetComponent<DeathReward>();
+
+        OnStatsChanged += SynchronizeSpellmarksCapacity;
 
         RefreshStats();
 
         currentHP = GetMaxHP();
+        ResetSpellmarks();
     }
 
     /// <summary>
@@ -180,6 +372,8 @@ public class CharacterStats : MonoBehaviour
         SynchronizeWithDatabase();
         InitializeBaseStatLookup();
         RecalculateDerivedStats();
+
+        SynchronizeSpellmarksCapacity();
     }
 
     /// <summary>
@@ -668,14 +862,12 @@ public class CharacterStats : MonoBehaviour
         stunCount = 0;
         deathProcessed = false;
 
-        damageContributionTracker
-            ?.ResetContributions();
+        damageContributionTracker?.ResetContributions();
 
-        currentHP =
-            GetMaxHP();
+        currentHP = GetMaxHP();
+        ResetSpellmarks();
 
-        stateController
-            ?.ForceLeaveCombat();
+        stateController?.ForceLeaveCombat();
 
         RaiseHealthChanged();
     }

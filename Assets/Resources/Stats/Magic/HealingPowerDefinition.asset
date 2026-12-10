@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 748bcbb5a027553409951c9e52b6a2e0, type: 3}
+  m_Name: HealingPowerDefinition
+  m_EditorClassIdentifier: Assembly-CSharp::StatDefinition
+  stat: 32
+  displayName: Healing Power
+  description: Additional power used by healing abilities.
+  displayFormat: 2
+  categories: 0400000003000000
+  showInPlayerWindow: 1
+  displayOrder: 32
+  displayReferenceValue: 1
+  kind: 0
+  defaultValue: 0
+  editable: 1
+  visible: 1

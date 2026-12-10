@@ -10,6 +10,18 @@ public class PlayerStats : CharacterStats
     public int currentExp = 0;
     public int expToNextLevel = 112;
 
+    [Header("Level Progression")]
+
+    [SerializeField, Min(0f)]
+    private float strengthPerLevel = 1f;
+
+    [SerializeField, Min(0f)]
+    private float healthPerLevel = 4f;
+
+    [SerializeField, Min(0f)]
+    private float spellmarksPerLevel = 5f;
+
+
     [Header("LevelUpConfetti")]
     [SerializeField] private GameObject confettiPrefab;
     [SerializeField] private float confettiDuration = 5f;
@@ -55,79 +67,51 @@ public class PlayerStats : CharacterStats
 
     private void ApplyLevelUpStats()
     {
-        // =====================================================
-        // LEVEL-UP STATS
-        // =====================================================
-
         SetBaseStat(
             StatType.Strength,
-            GetBaseStatValue(
-                StatType.Strength
-            ) + 1f
-        );
+            GetBaseStatValue(StatType.Strength) +
+            strengthPerLevel);
 
         SetBaseStat(
             StatType.Health,
-            GetBaseStatValue(
-                StatType.Health
-            ) + 4f
-        );
+            GetBaseStatValue(StatType.Health) +
+            healthPerLevel);
 
-        // =====================================================
-        // FULL HEAL
-        // =====================================================
+        SetBaseStat(
+            StatType.BaseSpellmarks,
+            GetBaseStatValue(StatType.BaseSpellmarks) +
+            spellmarksPerLevel);
 
-        /*
-         * Level-up återställer spelaren till full HP efter att
-         * alla level-up stats har applicerats.
-         *
-         * ResetHealth använder det NYA MaxHP-värdet.
-         */
         ResetHealth();
-
-        // =====================================================
-        // TALENT POINT
-        // =====================================================
+        ResetSpellmarks();
 
         if (TalentManager.Instance != null)
         {
-            TalentManager.Instance
-                .availablePoints++;
+            TalentManager.Instance.availablePoints++;
         }
 
         TalentNotificationManager.Instance
             ?.NotifyNewTalentPoints();
-
-        // =====================================================
-        // LEVEL-UP VFX
-        // =====================================================
 
         if (confettiPrefab != null)
         {
             Vector3 spawnPosition =
                 effectPoint != null
                     ? effectPoint.position
-                    : transform.position +
-                      Vector3.up * 1.5f;
+                    : transform.position + Vector3.up * 1.5f;
 
-            GameObject effect =
-                Instantiate(
-                    confettiPrefab,
-                    spawnPosition,
-                    Quaternion.identity
-                );
+            GameObject effect = Instantiate(
+                confettiPrefab,
+                spawnPosition,
+                Quaternion.identity);
 
-            Destroy(
-                effect,
-                confettiDuration
-            );
+            Destroy(effect, confettiDuration);
         }
         else
         {
             Debug.LogWarning(
                 "Confetti prefab är inte tilldelad i PlayerStats.",
-                this
-            );
+                this);
         }
     }
 

@@ -35,3 +35,15 @@ MonoBehaviour:
     outputs:
     - stat: 15
       value: 0.01
+  - source: 30
+    outputs:
+    - stat: 11
+      value: 0.68
+    - stat: 38
+      value: 9
+    - stat: 39
+      value: 0.06
+  - source: 40
+    outputs:
+    - stat: 38
+      value: 1

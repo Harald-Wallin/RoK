@@ -34,8 +34,7 @@ public enum StatType
     BlockChance = 20,
     BlockValue = 21,
 
-    // ========= FUTURE =========
-
+    // ---------- ADDITIONAL COMBAT ----------
     LifeSteal = 22,
     MeleeLifeSteal = 23,
     RangedLifeSteal = 24,
@@ -44,7 +43,26 @@ public enum StatType
     DamageReflection = 26,
     MeleeReflection = 27,
     RangedReflection = 28,
-    MagicReflection = 29
+    MagicReflection = 29,
 
-    // ALL NEW STATS GO BELOW THIS LINE
+    // ---------- MAGIC ----------
+    Spirit = 30,
+
+    SpellDamage = 31,
+    HealingPower = 32,
+
+    SpellCritChance = 33,
+    SpellCritMultiplier = 34,
+
+    HealingCritChance = 35,
+    HealingCritMultiplier = 36,
+
+    SpellHitChance = 37,
+
+    MaxSpellmarks = 38,
+    SpellmarksRegeneration = 39,
+
+    BaseSpellmarks = 40
+
+    // Append new stats below. Keep existing numeric values.
 }

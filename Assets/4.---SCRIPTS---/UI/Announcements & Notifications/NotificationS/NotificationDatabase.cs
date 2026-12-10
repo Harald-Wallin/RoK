@@ -15,6 +15,8 @@ public sealed class NotificationDatabase :
 
     public NotificationData notEnoughWard;
 
+    public NotificationData notEnoughSpellmarks;
+
     [Header("Progression")]
 
     public NotificationData levelUp;

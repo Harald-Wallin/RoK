@@ -353,19 +353,17 @@ public sealed class CharacterActionController :
         );
     }
 
-    private bool CanStartAction(
-     AbilityData ability)
+    private bool CanStartAction(AbilityData ability)
     {
-        if (ability == null)
+        if (ability == null ||
+            !ability.UsesActionSettings ||
+            HasActiveAction)
+        {
             return false;
-
-        if (!ability.UsesActionSettings)
-            return false;
-
-        if (HasActiveAction)
-            return false;
+        }
 
         if (stats == null ||
+            !stats.IsAlive ||
             !stats.CanAct())
         {
             return false;
@@ -377,48 +375,27 @@ public sealed class CharacterActionController :
             return false;
         }
 
-        // =====================================================
-        // COOLDOWN GROUP
-        // =====================================================
-
         if (ability.IsBaseAttack)
         {
-            if (baseAttackGlobalCooldownTimer >
-                0f)
+            if (baseAttackGlobalCooldownTimer > 0f)
             {
                 ShowAbilityOnCooldown();
-
                 return false;
             }
         }
-        else
-        {
-            if (abilityGlobalCooldownTimer >
-                0f)
-            {
-                ShowAbilityOnCooldown();
-
-                return false;
-            }
-        }
-
-        /*
-         * Individuell cooldown gäller framför allt
-         * vanliga abilities.
-         *
-         * Base Attacks använder i stället sin gemensamma
-         * AttackSpeed-baserade cooldown-group.
-         */
-        if (cooldownTimers.ContainsKey(
-                ability))
+        else if (abilityGlobalCooldownTimer > 0f)
         {
             ShowAbilityOnCooldown();
-
             return false;
         }
 
-        AbilityTimingSettings timing =
-            ability.TimingSettings;
+        if (cooldownTimers.ContainsKey(ability))
+        {
+            ShowAbilityOnCooldown();
+            return false;
+        }
+
+        AbilityTimingSettings timing = ability.TimingSettings;
 
         if (timing == null)
             return false;
@@ -427,45 +404,41 @@ public sealed class CharacterActionController :
         {
             case ActionTimingType.Instant:
             case ActionTimingType.Cast:
-                return true;
+                break;
 
             case ActionTimingType.Charge:
-
-                if (ability.ExecutionSettings ==
-                    null)
-                {
+                if (ability.ExecutionSettings == null)
                     return false;
-                }
 
-                if (ability.ExecutionSettings
-                        .ActivationMode !=
-                    ActionActivationMode
-                        .HoldAndRelease)
+                if (ability.ExecutionSettings.ActivationMode !=
+                    ActionActivationMode.HoldAndRelease)
                 {
                     Debug.LogWarning(
                         $"Charge-abilityn '{ability.abilityName}' " +
-                        $"bör använda Activation Mode " +
-                        $"'Hold And Release'.",
-                        ability
-                    );
+                        "bör använda Activation Mode " +
+                        "'Hold And Release'.",
+                        ability);
                 }
 
-                return true;
+                break;
 
             case ActionTimingType.Channel:
-
                 Debug.LogWarning(
                     $"Ability '{ability.abilityName}' använder Channel, " +
-                    $"vilket ännu inte exekveras av " +
+                    "vilket ännu inte exekveras av " +
                     $"{nameof(CharacterActionController)}.",
-                    this
-                );
+                    this);
 
                 return false;
 
             default:
                 return false;
         }
+
+        return CanAffordActionCosts(
+            ability,
+            out _,
+            out _);
     }
 
     private float GetChargeRangeOverride(
@@ -1024,18 +997,17 @@ public sealed class CharacterActionController :
             return;
         }
 
+        ActionContext action = currentContext;
+
         TargetingResult finalTargeting =
-            targetResolver.Resolve(
-                currentRequest
-            );
+            targetResolver.Resolve(currentRequest);
 
-        currentContext.UpdateTargeting(
-            finalTargeting
-        );
+        action.UpdateTargeting(finalTargeting);
 
-        OnTargetingUpdated?.Invoke(
-            currentContext
-        );
+        OnTargetingUpdated?.Invoke(action);
+
+        if (currentContext != action)
+            return;
 
         if (!finalTargeting.IsValid)
         {
@@ -1043,104 +1015,152 @@ public sealed class CharacterActionController :
             return;
         }
 
-        if (!TryPayWardCost(
-                currentContext.Ability))
+        if (!TryPayActionCosts(action.Ability))
         {
-            FailCurrentAction();
+            if (currentContext == action)
+                FailCurrentAction();
+
             return;
         }
 
-        SetPhase(
-            ActionPhase.Executing
-        );
+        if (currentContext != action)
+            return;
 
-        currentContext.NormalizedProgress = 1f;
+        SetPhase(ActionPhase.Executing);
+
+        if (currentContext != action)
+            return;
+
+        action.NormalizedProgress = 1f;
 
         ActionExecutionContext executionContext;
 
         try
         {
-            executionContext =
-                currentContext
-                    .CreateExecutionContext();
+            executionContext = action.CreateExecutionContext();
         }
         catch (Exception exception)
         {
-            Debug.LogException(
-                exception,
-                this
-            );
-
+            Debug.LogException(exception, this);
             FailCurrentAction();
             return;
         }
 
-        LastExecutionContext =
-            executionContext;
+        LastExecutionContext = executionContext;
+        action.MarkExecuted(executionContext.ExecutedAt);
 
-        currentContext.MarkExecuted(
-            executionContext.ExecutedAt
-        );
-
-        OnExecutionStarted?.Invoke(
-            executionContext
-        );
+        OnExecutionStarted?.Invoke(executionContext);
 
         AbilityEffectPipelineResult executionResult =
-            currentContext
-                .Ability
-                .Execute(
-                    executionContext
-                );
+            action.Ability.Execute(executionContext);
 
         OnEffectsExecuted?.Invoke(
             executionContext,
-            executionResult
-        );
+            executionResult);
 
-        StartCooldowns(
-            currentContext.Ability
-        );
+        StartCooldowns(action.Ability);
 
-        OnActionExecuted?.Invoke(
-            currentContext
-        );
+        OnActionExecuted?.Invoke(action);
 
-        BeginRecovery();
+        if (currentContext == action)
+            BeginRecovery();
     }
 
-    private bool TryPayWardCost(
-        AbilityData ability)
+    private bool CanAffordActionCosts(
+     AbilityData ability,
+     out float spellmarksCost,
+     out int wardCost)
     {
-        if (ability == null)
-            return false;
+        spellmarksCost = 0f;
+        wardCost = 0;
 
-        if (ability.wardCost <= 0)
-            return true;
-
-        if (wardSystem == null)
+        if (ability == null ||
+            stats == null ||
+            !stats.IsAlive)
         {
-            wardSystem =
-                GetComponent<WardSystem>();
+            return false;
         }
 
-        if (wardSystem == null)
-            return false;
+        // Capture the costs once for this validation/payment.
+        spellmarksCost = ability.spellmarksCost;
+        wardCost = ability.wardCost;
 
-        if (wardSystem.TrySpendWard(
-                ability.wardCost))
+        if (float.IsNaN(spellmarksCost) ||
+            float.IsInfinity(spellmarksCost) ||
+            spellmarksCost < 0f ||
+            wardCost < 0)
         {
-            return true;
+            return false;
         }
 
-        NotificationSpawner.Instance?.Show(
-            NotificationSpawner
-                .Instance
-                .Database
-                .notEnoughWard
-        );
+        if (spellmarksCost > 0f &&
+            !stats.CanSpendSpellmarks(spellmarksCost))
+        {
+            ShowResourceCostFailure(true);
+            return false;
+        }
 
-        return false;
+        if (wardCost > 0)
+        {
+            if (wardSystem == null)
+                wardSystem = GetComponent<WardSystem>();
+
+            if (wardSystem == null ||
+                wardSystem.CurrentWard < wardCost)
+            {
+                ShowResourceCostFailure(false);
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private bool TryPayActionCosts(AbilityData ability)
+    {
+        if (!CanAffordActionCosts(
+                ability,
+                out float spellmarksCost,
+                out int wardCost))
+        {
+            return false;
+        }
+
+        // No callbacks occur between these two deductions.
+        // Both resources have already been validated.
+        if (spellmarksCost > 0f)
+            stats.CommitSpellmarksCost(spellmarksCost);
+
+        if (wardCost > 0)
+            wardSystem.CommitWardCost(wardCost);
+
+        // Observers now see both updated resource amounts.
+        if (spellmarksCost > 0f)
+            stats.NotifySpellmarksChanged();
+
+        if (wardCost > 0)
+            wardSystem.NotifyWardChanged();
+
+        return true;
+    }
+
+    private void ShowResourceCostFailure(bool spellmarks)
+    {
+        // An NPC's failed action must not notify the player.
+        if (stats is not PlayerStats)
+            return;
+
+        NotificationSpawner spawner =
+            NotificationSpawner.Instance;
+
+        if (spawner == null || spawner.Database == null)
+            return;
+
+        NotificationData notification = spellmarks
+            ? spawner.Database.notEnoughSpellmarks
+            : spawner.Database.notEnoughWard;
+
+        spawner.Show(notification);
     }
 
     // =========================================================

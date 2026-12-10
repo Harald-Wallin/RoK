@@ -1,8 +1,35 @@
-
 using UnityEngine;
 
 public static class CombatResolver
 {
+    // =====================================================
+    // POWER
+    // =====================================================
+
+    public static float GetSpellDamagePower(
+        CharacterStats caster)
+    {
+        if (caster == null)
+            return 0f;
+
+        return Mathf.Max(
+            0f,
+            caster.GetStat(StatType.SpellPower) +
+            caster.GetStat(StatType.SpellDamage));
+    }
+
+    public static float GetHealingPower(
+        CharacterStats caster)
+    {
+        if (caster == null)
+            return 0f;
+
+        return Mathf.Max(
+            0f,
+            caster.GetStat(StatType.SpellPower) +
+            caster.GetStat(StatType.HealingPower));
+    }
+
     // =====================================================
     // FULL DAMAGE RESOLUTION
     // =====================================================
@@ -14,13 +41,10 @@ public static class CombatResolver
         DamageType damageType = DamageType.Physical)
     {
         return DealDamage(
-            DamageSourceContext.FromDirectSource(
-                attacker
-            ),
+            DamageSourceContext.FromDirectSource(attacker),
             target,
             baseDamage,
-            damageType
-        );
+            damageType);
     }
 
     public static int DealDamage(
@@ -29,38 +53,41 @@ public static class CombatResolver
         int baseDamage,
         DamageType damageType = DamageType.Physical)
     {
-        CharacterStats attacker =
-            source.DirectSource;
+        CharacterStats attacker = source.DirectSource;
 
-        if (attacker == null ||
-            target == null)
-        {
+        if (attacker == null || target == null)
             return 0;
-        }
 
-        DamageResult result =
-            DamageCalculator.CalculateDamage(
+        DamageResult result;
+
+        if (source.Ability != null &&
+            source.Ability.UsesSpellStats)
+        {
+            result = ResolveEffectDamage(
+                attacker,
+                target,
                 baseDamage,
-                attacker.GetStat(
-                    StatType.CritChance
-                ),
-                attacker.GetStat(
-                    StatType.CritMultiplier
-                ),
+                source.Ability,
+                damageType,
+                source);
+        }
+        else
+        {
+            result = DamageCalculator.CalculateDamage(
+                baseDamage,
+                attacker.GetStat(StatType.CritChance),
+                attacker.GetStat(StatType.CritMultiplier),
                 attacker,
                 target,
                 damageType,
-                source
-            );
+                source);
+        }
 
-        return target.TakeDamage(
-            result,
-            source
-        );
+        return target.TakeDamage(result, source);
     }
 
     // =====================================================
-    // RAW DAMAGE – BYPASSES NORMAL CALCULATION
+    // RAW DAMAGE
     // =====================================================
 
     public static int DealRawDamage(
@@ -69,12 +96,9 @@ public static class CombatResolver
         int damage)
     {
         return DealRawDamage(
-            DamageSourceContext.FromDirectSource(
-                attacker
-            ),
+            DamageSourceContext.FromDirectSource(attacker),
             target,
-            damage
-        );
+            damage);
     }
 
     public static int DealRawDamage(
@@ -85,10 +109,7 @@ public static class CombatResolver
         if (target == null)
             return 0;
 
-        return target.TakeRawDamage(
-            damage,
-            source
-        );
+        return target.TakeRawDamage(damage, source);
     }
 
     // =====================================================
@@ -99,29 +120,36 @@ public static class CombatResolver
         CharacterStats attacker,
         CharacterStats target)
     {
-        if (attacker == null ||
-            target == null)
-        {
-            return false;
-        }
+        return RollHit(attacker, target, false);
+    }
 
-        float hitChance =
-            attacker.GetStat(
-                StatType.HitChance
-            );
+    public static bool RollHit(
+        CharacterStats attacker,
+        CharacterStats target,
+        bool useSpellStats)
+    {
+        if (attacker == null || target == null)
+            return false;
+
+        StatType hitStat = useSpellStats
+            ? StatType.SpellHitChance
+            : StatType.HitChance;
+
+        float hitChance = attacker.GetStat(hitStat);
 
         int levelDifference =
-            GetLevel(target) -
-            GetLevel(attacker);
+            GetLevel(target) - GetLevel(attacker);
 
-        hitChance -=
-            levelDifference * 0.07f;
+        hitChance -= levelDifference * 0.07f;
+        hitChance = Mathf.Clamp01(hitChance);
 
-        hitChance = Mathf.Clamp01(
-            hitChance
-        );
+        if (hitChance <= 0f)
+            return false;
 
-        return Random.value <= hitChance;
+        if (hitChance >= 1f)
+            return true;
+
+        return Random.value < hitChance;
     }
 
     // =====================================================
@@ -132,53 +160,53 @@ public static class CombatResolver
         CharacterStats attacker,
         CharacterStats target)
     {
-        if (attacker == null ||
-            target == null)
-        {
+        if (attacker == null || target == null)
             return false;
-        }
 
-        float evasion =
-            target.GetStat(
-                StatType.Evasion
-            );
+        float evasion = target.GetStat(StatType.Evasion);
 
         int levelDifference =
-            GetLevel(target) -
-            GetLevel(attacker);
+            GetLevel(target) - GetLevel(attacker);
 
-        evasion +=
-            levelDifference * 0.02f;
-
-        evasion = Mathf.Clamp01(
-            evasion
-        );
+        evasion += levelDifference * 0.02f;
+        evasion = Mathf.Clamp01(evasion);
 
         return Random.value <= evasion;
     }
 
     // =====================================================
-    // ALREADY SUCCESSFUL HIT
+    // DAMAGE AFTER SUCCESSFUL HIT
     // =====================================================
 
     public static DamageResult ResolveDamageAfterSuccessfulHit(
-    CharacterStats attacker,
-    CharacterStats target,
-    int baseDamage,
-    AbilityData ability,
-    DamageType damageType = DamageType.Physical,
-    DamageSourceContext? sourceContext = null,
-    bool applyDefaultDamageVariance = true)
+        CharacterStats attacker,
+        CharacterStats target,
+        int baseDamage,
+        AbilityData ability,
+        DamageType damageType = DamageType.Physical,
+        DamageSourceContext? sourceContext = null,
+        bool applyDefaultDamageVariance = true)
     {
         if (attacker == null || target == null)
             return default;
+
+        bool useSpellStats =
+            ability != null && ability.UsesSpellStats;
+
+        StatType criticalChanceStat = useSpellStats
+            ? StatType.SpellCritChance
+            : StatType.CritChance;
+
+        StatType criticalMultiplierStat = useSpellStats
+            ? StatType.SpellCritMultiplier
+            : StatType.CritMultiplier;
 
         bool canCrit = ability == null || ability.canCrit;
 
         return DamageCalculator.CalculateDamageAfterSuccessfulHit(
             baseDamage,
-            attacker.GetStat(StatType.CritChance),
-            attacker.GetStat(StatType.CritMultiplier),
+            attacker.GetStat(criticalChanceStat),
+            attacker.GetStat(criticalMultiplierStat),
             attacker,
             target,
             canCrit,
@@ -199,11 +227,11 @@ public static class CombatResolver
         DamageType damageType = DamageType.Physical,
         DamageSourceContext? sourceContext = null)
     {
-        if (attacker == null ||
-            target == null)
-        {
+        if (attacker == null || target == null)
             return default;
-        }
+
+        bool useSpellStats =
+            ability != null && ability.UsesSpellStats;
 
         bool shouldRollHit =
             ability != null &&
@@ -212,9 +240,7 @@ public static class CombatResolver
 
         if (shouldRollHit)
         {
-            if (!RollHit(
-                    attacker,
-                    target))
+            if (!RollHit(attacker, target, useSpellStats))
             {
                 return new DamageResult
                 {
@@ -223,9 +249,7 @@ public static class CombatResolver
                 };
             }
 
-            if (RollDodge(
-                    attacker,
-                    target))
+            if (!useSpellStats && RollDodge(attacker, target))
             {
                 return new DamageResult
                 {
@@ -241,8 +265,7 @@ public static class CombatResolver
             baseDamage,
             ability,
             damageType,
-            sourceContext
-        );
+            sourceContext);
     }
 
     // =====================================================
@@ -255,35 +278,20 @@ public static class CombatResolver
         int baseDamage,
         DamageType damageType = DamageType.Physical)
     {
-        if (attacker == null ||
-            target == null)
-        {
+        if (attacker == null || target == null)
             return default;
-        }
 
         return DamageCalculator.CalculateDamage(
             baseDamage,
-            attacker.GetStat(
-                StatType.CritChance
-            ),
-            attacker.GetStat(
-                StatType.CritMultiplier
-            ),
+            attacker.GetStat(StatType.CritChance),
+            attacker.GetStat(StatType.CritMultiplier),
             attacker,
             target,
-            damageType
-        );
+            damageType);
     }
 
-    // =====================================================
-    // LEVEL
-    // =====================================================
-
-    private static int GetLevel(
-        CharacterStats stats)
+    private static int GetLevel(CharacterStats stats)
     {
-        return stats != null
-            ? stats.level
-            : 1;
+        return stats != null ? stats.level : 1;
     }
 }

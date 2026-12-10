@@ -1,35 +1,36 @@
 using UnityEngine;
 
-[CreateAssetMenu(
-    menuName = "RPG/Effects/Heal"
-)]
-public sealed class HealEffect :
-    AbilityEffect
+[CreateAssetMenu(menuName = "RPG/Effects/Heal")]
+public sealed class HealEffect : AbilityEffect
 {
     [Header("Healing")]
 
-    [SerializeField]
-    [Min(0)]
+    [SerializeField, Min(0)]
     private int flatHealing;
 
     [SerializeField]
     private HealScalingEntry[] scaling;
 
-    [SerializeField]
-    [Range(0f, 1f)]
+    [SerializeField, Range(0f, 1f)]
     [Tooltip(
-        "Lägger till en procentandel av targetets MaxHP. " +
-        "0.1 innebär 10 procent."
-    )]
+        "Adds a percentage of the target's maximum health. " +
+        "0.1 means 10%.")]
     private float targetMaximumHealthPercentage;
+
+    [Header("Spell Scaling")]
+
+    [SerializeField, Min(0f)]
+    [Tooltip(
+        "Adds (Spellpower + Healing Power) multiplied by this value. " +
+        "1 means 100%. Leave at 0 to disable this contribution.")]
+    private float healingPowerCoefficient;
 
     [Header("Charge")]
 
     [SerializeField]
     private bool scalesWithCharge;
 
-    [SerializeField]
-    [Min(0f)]
+    [SerializeField, Min(0f)]
     private float minimumChargeMultiplier = 0.25f;
 
     public int CalculateHealing(
@@ -37,30 +38,20 @@ public sealed class HealEffect :
         CharacterStats target,
         float chargeProgress = 1f)
     {
-        float healing =
-            Mathf.Max(
-                0,
-                flatHealing
-            );
+        float healing = Mathf.Max(0, flatHealing);
 
         if (scaling != null)
         {
-            for (int i = 0;
-                 i < scaling.Length;
-                 i++)
+            foreach (HealScalingEntry entry in scaling)
             {
-                HealScalingEntry entry =
-                    scaling[i];
-
-                if (entry == null)
-                    continue;
-
-                healing +=
-                    entry.Evaluate(
-                        caster
-                    );
+                if (entry != null)
+                    healing += entry.Evaluate(caster);
             }
         }
+
+        healing +=
+            CombatResolver.GetHealingPower(caster) *
+            Mathf.Max(0f, healingPowerCoefficient);
 
         if (target != null &&
             targetMaximumHealthPercentage > 0f)
@@ -72,65 +63,66 @@ public sealed class HealEffect :
 
         if (scalesWithCharge)
         {
-            float chargeMultiplier =
-                Mathf.Lerp(
-                    Mathf.Max(
-                        0f,
-                        minimumChargeMultiplier
-                    ),
-                    1f,
-                    Mathf.Clamp01(
-                        chargeProgress
-                    )
-                );
+            float chargeMultiplier = Mathf.Lerp(
+                Mathf.Max(0f, minimumChargeMultiplier),
+                1f,
+                Mathf.Clamp01(chargeProgress));
 
             healing *= chargeMultiplier;
         }
 
-        return Mathf.Max(
-            0,
-            Mathf.RoundToInt(
-                healing
-            )
-        );
+        return Mathf.Max(0, Mathf.RoundToInt(healing));
     }
 
-    public override void Execute(AbilityEffectExecutionContext context)
+    public override void Execute(
+        AbilityEffectExecutionContext context)
     {
-        if (context == null || context.Target == null)
+        if (context == null ||
+            context.Caster == null ||
+            context.Target == null ||
+            !context.TargetWasSuccessful)
+        {
             return;
+        }
 
         int healing = CalculateHealing(
-            context.Caster, context.Target, context.ChargeProgress);
+            context.Caster,
+            context.Target,
+            context.ChargeProgress);
 
         if (healing <= 0)
             return;
 
-        context.Target.ApplyHealing(context.Caster, healing, canCrit: false);
+        bool canCrit =
+            context.Ability.UsesSpellStats &&
+            context.Ability.canCrit;
+
+        context.Target.ApplyHealing(
+            context.Caster,
+            healing,
+            canCrit,
+            context.Caster.GetStat(StatType.HealingCritChance),
+            context.Caster.GetStat(StatType.HealingCritMultiplier));
     }
 
     public override string GetTooltipText(
         CharacterStats caster)
     {
-        int healing =
-            CalculateHealing(
-                caster,
-                caster
-            );
+        // Exclude the target-dependent contribution here,
+        // because it is described separately below.
+        int healing = CalculateHealing(caster, null);
 
         if (targetMaximumHealthPercentage > 0f)
         {
             float percentage =
-                targetMaximumHealthPercentage *
-                100f;
+                targetMaximumHealthPercentage * 100f;
 
             return
-                $"Heals for {healing} plus " +
+                $"Heals for approximately {healing} plus " +
                 $"{percentage:0.#}% of maximum health";
         }
 
-        return
-            $"Heals for approximately {healing}";
+        return $"Heals for approximately {healing}";
     }
 
 #if UNITY_EDITOR
@@ -138,17 +130,16 @@ public sealed class HealEffect :
     {
         base.OnValidate();
 
-        flatHealing =
-            Mathf.Max(
-                0,
-                flatHealing
-            );
+        flatHealing = Mathf.Max(0, flatHealing);
+
+        healingPowerCoefficient =
+            Mathf.Max(0f, healingPowerCoefficient);
+
+        targetMaximumHealthPercentage =
+            Mathf.Clamp01(targetMaximumHealthPercentage);
 
         minimumChargeMultiplier =
-            Mathf.Max(
-                0f,
-                minimumChargeMultiplier
-            );
+            Mathf.Max(0f, minimumChargeMultiplier);
     }
 #endif
 }

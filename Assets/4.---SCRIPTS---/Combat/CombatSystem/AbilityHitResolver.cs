@@ -143,9 +143,9 @@ public static class AbilityHitResolver
     /// råka stänga av hit-resolution för nya actions.
     /// </summary>
     public static AbilityTargetHitOutcome ResolveOutcome(
-        ActionExecutionContext action,
-        CharacterStats target,
-        bool resolveHitNow = true)
+    ActionExecutionContext action,
+    CharacterStats target,
+    bool resolveHitNow = true)
     {
         if (action == null ||
             action.Ability == null ||
@@ -155,48 +155,26 @@ public static class AbilityHitResolver
             return AbilityTargetHitOutcome.Miss;
         }
 
-        /*
-         * Exempelvis projectile:
-         *
-         * Actionen skapas nu, men själva hit-roll sker först
-         * när projektilen faktiskt kolliderar.
-         */
         if (!resolveHitNow)
-        {
             return AbilityTargetHitOutcome.NotRolled;
-        }
 
-        AbilityData ability =
-            action.Ability;
+        AbilityData ability = action.Ability;
 
-        // -----------------------------------------------------
-        // AUTOMATIC HIT
-        // -----------------------------------------------------
-
-        if (ability.alwaysHits ||
-            !ability.canMiss)
-        {
+        if (ability.alwaysHits || !ability.canMiss)
             return AbilityTargetHitOutcome.Hit;
-        }
 
-        // -----------------------------------------------------
-        // HIT
-        // -----------------------------------------------------
+        bool useSpellStats = ability.UsesSpellStats;
 
         if (!CombatResolver.RollHit(
                 action.Caster,
-                target))
+                target,
+                useSpellStats))
         {
             return AbilityTargetHitOutcome.Miss;
         }
 
-        // -----------------------------------------------------
-        // DODGE
-        // -----------------------------------------------------
-
-        if (CombatResolver.RollDodge(
-                action.Caster,
-                target))
+        if (!useSpellStats &&
+            CombatResolver.RollDodge(action.Caster, target))
         {
             return AbilityTargetHitOutcome.Evaded;
         }

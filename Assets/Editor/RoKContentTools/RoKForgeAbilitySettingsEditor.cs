@@ -31,16 +31,15 @@ public sealed class RoKForgeAbilitySettingsEditor
     // =====================================================
 
 
-    public void Draw( AbilityData ability,bool twoColumns = false)
+    public void Draw(
+    AbilityData ability,
+    bool twoColumns = false)
     {
         if (ability == null)
             return;
 
-        SerializedObject serialized =
-            new SerializedObject(ability);
-
+        using SerializedObject serialized = new(ability);
         serialized.Update();
-
 
         if (twoColumns)
         {
@@ -48,67 +47,38 @@ public sealed class RoKForgeAbilitySettingsEditor
 
             EditorGUILayout.BeginVertical(
                 GUILayout.MinWidth(300),
-                GUILayout.ExpandWidth(true)
-            );
+                GUILayout.ExpandWidth(true));
         }
-
-
-        // =================================================
-        // GENERAL
-        // =================================================
 
         DrawGroup(
             ref showGeneral,
             "GENERAL",
             () =>
             {
-                Field(
-                    serialized,
-                    "description",
-                    "Description"
-                );
+                Field(serialized, "description", "Description");
+                Field(serialized, "types", "Ability Type");
+                Field(serialized, "usageType", "Usage Type");
 
                 Field(
                     serialized,
-                    "usageType",
-                    "Usage Type"
-                );
+                    "advancesWeaponCombo",
+                    "Advances Weapon Combo");
 
-                Field(serialized, "advancesWeaponCombo", "Advances Weapon Combo");
-
-                Field(
-                    serialized,
-                    "tags",
-                    "Ability Tags"
-                );
-            }
-        );
-
-        // =================================================
-        // TARGETING
-        // =================================================
+                Field(serialized, "tags", "Ability Tags");
+            });
 
         DrawGroup(
             ref showTargeting,
             "TARGETING",
             () =>
             {
-                Field(
-                    serialized,
-                    "previewMode",
-                    "Preview Mode"
-                );
+                Field(serialized, "previewMode", "Preview Mode");
 
-                // Existing custom PropertyDrawer handles
-                // Circle, Cone, Line, Self etc.
                 Field(
                     serialized,
                     "targetingSettings",
-                    "Targeting Settings"
-                );
-            }
-        );
-
+                    "Targeting Settings");
+            });
 
         if (twoColumns)
         {
@@ -118,79 +88,49 @@ public sealed class RoKForgeAbilitySettingsEditor
 
             EditorGUILayout.BeginVertical(
                 GUILayout.MinWidth(300),
-                GUILayout.ExpandWidth(true)
-            );
+                GUILayout.ExpandWidth(true));
         }
-
-
-        // =================================================
-        // TIMING AND EXECUTION
-        // =================================================
 
         DrawGroup(
             ref showTiming,
             "TIMING & EXECUTION",
             () =>
             {
-                // Existing timing PropertyDrawer already
-                // hides irrelevant Cast/Charge/Channel
-                // settings.
                 Field(
                     serialized,
                     "timingSettings",
-                    "Timing Settings"
-                );
+                    "Timing Settings");
 
                 DrawExecutionSettings(serialized);
-
                 DrawChargeSettings(serialized);
-            }
-        );
-
-        // =================================================
-        // COMBAT RULES
-        // =================================================
+            });
 
         DrawGroup(
             ref showCombat,
-            "COMBAT RULES",
+            "COMBAT RULES & COSTS",
             () =>
             {
                 Field(
                     serialized,
-                    "wardCost",
-                    "Ward Cost"
-                );
+                    "spellmarksCost",
+                    "Spellmarks Cost");
+
+                Field(serialized, "wardCost", "Ward Cost");
 
                 Field(
                     serialized,
-                    "alwaysHits",
-                    "Always Hits"
-                );
+                    "useSpellStats",
+                    "Use Spell Stats");
 
-                Field(
-                    serialized,
-                    "canMiss",
-                    "Can Miss"
-                );
-
-                Field(
-                    serialized,
-                    "canCrit",
-                    "Can Crit"
-                );
+                Field(serialized, "alwaysHits", "Always Hits");
+                Field(serialized, "canMiss", "Can Miss");
+                Field(serialized, "canCrit", "Can Crit");
 
                 Field(
                     serialized,
                     "entersCombatState",
-                    "Enters Combat"
-                );
-            }
-        );
-
-        // =================================================
-        // LEGACY / ADVANCED
-        // =================================================
+                    "Enters Combat");
+            });
 
         DrawGroup(
             ref showLegacy,
@@ -204,57 +144,27 @@ public sealed class RoKForgeAbilitySettingsEditor
                     "Timing and Execution Settings.\n\n" +
                     "Do not change these unless the " +
                     "ability relies on legacy behavior.",
-                    MessageType.Info
-                );
+                    MessageType.Info);
 
-                Field(
-                    serialized,
-                    "cooldown",
-                    "Legacy Cooldown"
-                );
-
-                Field(
-                    serialized,
-                    "globalCooldown",
-                    "Legacy GCD"
-                );
-
-                Field(
-                    serialized,
-                    "castTime",
-                    "Legacy Cast Time"
-                );
-
-                Field(
-                    serialized,
-                    "isSelfCast",
-                    "Legacy Self Cast"
-                );
+                Field(serialized, "cooldown", "Legacy Cooldown");
+                Field(serialized, "globalCooldown", "Legacy GCD");
+                Field(serialized, "castTime", "Legacy Cast Time");
+                Field(serialized, "isSelfCast", "Legacy Self Cast");
 
                 Field(
                     serialized,
                     "requiresHitCheck",
-                    "Legacy Hit Check"
-                );
-            }
-        );
-
-        // =================================================
-        // COMMIT CHANGES
-        // =================================================
-
+                    "Legacy Hit Check");
+            });
 
         if (twoColumns)
         {
             EditorGUILayout.EndVertical();
             EditorGUILayout.EndHorizontal();
         }
-    
 
         if (serialized.ApplyModifiedProperties())
-        {
             EditorUtility.SetDirty(ability);
-        }
     }
 
     // =====================================================

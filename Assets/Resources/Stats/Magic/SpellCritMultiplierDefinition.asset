@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 748bcbb5a027553409951c9e52b6a2e0, type: 3}
+  m_Name: SpellCritMultiplierDefinition
+  m_EditorClassIdentifier: Assembly-CSharp::StatDefinition
+  stat: 34
+  displayName: Spell Critical Damage
+  description: Damage multiplier for critical spells. 150% means 1.5 times normal
+    damage.
+  displayFormat: 1
+  categories: 0000000003000000
+  showInPlayerWindow: 1
+  displayOrder: 34
+  displayReferenceValue: 1
+  kind: 0
+  defaultValue: 1.5
+  editable: 1
+  visible: 1
