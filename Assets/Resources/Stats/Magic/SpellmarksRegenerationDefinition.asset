@@ -15,12 +15,12 @@ MonoBehaviour:
   stat: 39
   displayName: Spellmarks Regeneration
   description: Spellmarks restored per second while alive.
-  displayFormat: 2
+  displayFormat: 1
   categories: 0400000003000000
   showInPlayerWindow: 1
   displayOrder: 39
   displayReferenceValue: 1
   kind: 1
-  defaultValue: 0
+  defaultValue: 0.2
   editable: 0
   visible: 1

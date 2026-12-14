@@ -58,6 +58,8 @@ public sealed class AbilityProjectile :
 
     private float lifetime;
 
+    private float travelledDistance;
+
     private bool isHoming;
     private bool initialized;
     private bool hasImpacted;
@@ -77,58 +79,37 @@ public sealed class AbilityProjectile :
     }
 
     public void Initialize(
-        ActionExecutionContext executionContext,
-        AbilityProjectileHitMode projectileHitMode,
-        IReadOnlyList<AbilityEffect> effects,
-        float movementSpeed,
-        float lifetimeDuration,
-        bool homing)
+    ActionExecutionContext executionContext,
+    AbilityProjectileHitMode projectileHitMode,
+    IReadOnlyList<AbilityEffect> effects,
+    float movementSpeed,
+    float lifetimeDuration,
+    bool homing)
     {
-        action =
-            executionContext;
+        action = executionContext;
+        hitMode = projectileHitMode;
+        impactEffects = effects;
 
-        hitMode =
-            projectileHitMode;
+        speed = Mathf.Max(0.01f, movementSpeed);
+        maximumLifetime = Mathf.Max(0.1f, lifetimeDuration);
 
-        impactEffects =
-            effects;
-
-        speed =
-            Mathf.Max(
-                0.01f,
-                movementSpeed
-            );
-
-        maximumLifetime =
-            Mathf.Max(
-                0.1f,
-                lifetimeDuration
-            );
+        lifetime = 0f;
+        travelledDistance = 0f;
+        hasImpacted = false;
 
         isHoming =
             homing &&
-            hitMode ==
-                AbilityProjectileHitMode
-                    .IntendedTargetOnly;
+            hitMode == AbilityProjectileHitMode.IntendedTargetOnly;
 
-        intendedTargetObject =
-            action?.PrimaryTarget;
+        intendedTargetObject = action?.PrimaryTarget;
+        intendedTarget = action?.PrimaryCharacterTarget;
 
-        intendedTarget =
-            action?.PrimaryCharacterTarget;
-
-        destination =
-            ResolveInitialDestination();
-
-        direction =
-            GetDirectionTo(
-                destination
-            );
+        destination = ResolveInitialDestination();
+        direction = GetDirectionTo(destination);
 
         RotateToDirection();
 
-        initialized =
-            action != null;
+        initialized = action != null;
     }
 
     private void FixedUpdate()
@@ -186,43 +167,53 @@ public sealed class AbilityProjectile :
 
     private void MoveProjectile()
     {
-        Vector2 currentPosition =
-            body.position;
+        Vector2 currentPosition = body.position;
 
-        float step =
-            speed *
-            Time.fixedDeltaTime;
+        float step = speed * Time.fixedDeltaTime;
 
-        Vector2 nextPosition =
-            Vector2.MoveTowards(
+        bool movesToDestination =
+            isHoming || ShouldImpactAtDestination();
+
+        if (!movesToDestination &&
+            action != null &&
+            action.TargetingSettings != null)
+        {
+            float remainingRange =
+                action.TargetingSettings.Range -
+                travelledDistance;
+
+            if (remainingRange <= 0.001f)
+            {
+                DestroyProjectile();
+                return;
+            }
+
+            step = Mathf.Min(step, remainingRange);
+        }
+
+        Vector2 nextPosition = movesToDestination
+            ? Vector2.MoveTowards(
                 currentPosition,
                 destination,
-                step
-            );
+                step)
+            : currentPosition + direction * step;
 
-        Vector2 movement =
-            nextPosition -
-            currentPosition;
+        Vector2 movement = nextPosition - currentPosition;
 
-        if (movement.sqrMagnitude >
-            0.0001f)
+        travelledDistance += movement.magnitude;
+
+        if (movement.sqrMagnitude > 0.0001f)
         {
-            direction =
-                movement.normalized;
-
+            direction = movement.normalized;
             RotateToDirection();
         }
 
-        body.MovePosition(
-            nextPosition
-        );
+        body.MovePosition(nextPosition);
 
         if (!ShouldImpactAtDestination())
             return;
 
-        if (Vector2.Distance(
-                nextPosition,
-                destination) >
+        if (Vector2.Distance(nextPosition, destination) >
             arrivalDistance)
         {
             return;

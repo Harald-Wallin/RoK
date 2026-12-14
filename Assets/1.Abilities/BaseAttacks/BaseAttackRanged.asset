@@ -17,6 +17,7 @@ MonoBehaviour:
   icon: {fileID: 21300000, guid: b7e2c3b86ef5c0947a655e5b1ebf5f1b, type: 3}
   types: 4
   usageType: 1
+  advancesWeaponCombo: 0
   tags: 00000000020000000c000000
   previewMode: 3
   targetingSettings:
@@ -43,6 +44,7 @@ MonoBehaviour:
   timingSettings:
     timingType: 3
     castDuration: 0
+    cancelOnMove: 0
     channelDuration: 0
     channelTickInterval: 1
     maximumChargeDuration: 1.5
@@ -73,13 +75,15 @@ MonoBehaviour:
     minimumRangeMultiplier: 0.25
   chargeCompletionPreviewEffect:
     effectType: 1
-    shakeAmount: 0.035
+    shakeAmount: 0.02
     shakeSpeed: 48
     forwardShakeInfluence: 0.827
   cooldown: 5
   globalCooldown: 0.8
   castTime: 0
+  spellmarksCost: 0
   wardCost: 0
+  useSpellStats: 0
   alwaysHits: 0
   canCrit: 1
   canMiss: 1
@@ -88,3 +92,4 @@ MonoBehaviour:
   entersCombatState: 1
   effects:
   - {fileID: 11400000, guid: 49b66c624c8f77e49b6bf163c5077862, type: 2}
+  - {fileID: 11400000, guid: d5252d91317ca9e4f8044c7b187ad90e, type: 2}

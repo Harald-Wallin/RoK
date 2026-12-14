@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Smoldering embers_Direct Damage
   m_EditorClassIdentifier: Assembly-CSharp::DamageEffect
   icon: {fileID: 0}
-  executionTiming: 0
+  executionTiming: 1
   targetMode: 0
   requiresCharacterTarget: 0
   stackable: 0

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: RangedBaseAttackTestEffect
   m_EditorClassIdentifier: Assembly-CSharp::DamageEffect
   icon: {fileID: 0}
-  executionTiming: 0
+  executionTiming: 1
   targetMode: 0
   requiresCharacterTarget: 0
   stackable: 0
@@ -25,6 +25,6 @@ MonoBehaviour:
   scaling:
   - stat: 0
     multiplier: 1.1
+  damageType: 0
+  spellPowerCoefficient: 0
   dealsRawDamage: 0
-  scalesWithCharge: 1
-  minimumChargeMultiplier: 0.25

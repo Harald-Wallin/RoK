@@ -67,7 +67,7 @@ MonoBehaviour:
     triggersGlobalCooldown: 1
     globalCooldownOverride: 0
     canBeCancelled: 1
-    resolvesTargetHitImmediately: 1
+    resolvesTargetHitImmediately: 0
     canBeInterrupted: 1
   chargeSettings:
     scalingMode: 0
@@ -82,7 +82,7 @@ MonoBehaviour:
   globalCooldown: 0.8
   castTime: 0
   spellmarksCost: 3
-  wardCost: 1
+  wardCost: 0
   useSpellStats: 1
   alwaysHits: 0
   canCrit: 1
@@ -92,3 +92,4 @@ MonoBehaviour:
   entersCombatState: 1
   effects:
   - {fileID: 11400000, guid: 2b750e4033d2d284faa56790775cde0d, type: 2}
+  - {fileID: 11400000, guid: ac21e671036058540984432bc57f76db, type: 2}

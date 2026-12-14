@@ -96,7 +96,12 @@ public sealed class PlayerSpellmarksHUD : MonoBehaviour
         if (maximum <= 0f)
             return;
 
+        int displayedCurrent = Mathf.FloorToInt(
+            boundPlayer.CurrentSpellmarks);
+
+        int displayedMaximum = Mathf.FloorToInt(maximum);
+
         amountText.text =
-            $"{boundPlayer.CurrentSpellmarks:0.#} / {maximum:0.#}";
+            $"{displayedCurrent} / {displayedMaximum}";
     }
 }
